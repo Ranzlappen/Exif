@@ -1,0 +1,11 @@
+# MetaTable v0.1.0 - Dependencies
+# Python 3.11+ required
+
+# GUI framework - GPU-accelerated, lightweight native widgets
+dearpygui>=1.11.1
+
+# Packaging into single portable .exe
+pyinstaller>=6.0
+
+# Optional: pillow for image thumbnail generation
+Pillow>=10.0
