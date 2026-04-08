@@ -120,6 +120,11 @@ class ExifToolBackend:
                 "Download it from https://exiftool.org and place "
                 "exiftool.exe in the application directory."
             )
+        except OSError as e:
+            self._process = None
+            raise RuntimeError(
+                f"Failed to start ExifTool: {e}"
+            )
 
     def stop(self) -> None:
         """Gracefully shut down the ExifTool process."""
@@ -148,26 +153,38 @@ class ExifToolBackend:
             if self._process is None:
                 self.start()
 
+            # Restart if the process died since last call
+            if self._process is not None and self._process.poll() is not None:
+                self._process = None
+                self.start()
+
             assert self._process and self._process.stdin and self._process.stdout
 
-            # Write args + execute sentinel
-            for arg in args:
-                self._process.stdin.write((arg + "\n").encode("utf-8"))
-            self._process.stdin.write(b"-execute\n")
-            self._process.stdin.flush()
+            try:
+                # Write args + execute sentinel
+                for arg in args:
+                    self._process.stdin.write((arg + "\n").encode("utf-8"))
+                self._process.stdin.write(b"-execute\n")
+                self._process.stdin.flush()
 
-            # Read until sentinel line
-            output_lines: list[str] = []
-            while True:
-                line = self._process.stdout.readline()
-                if not line:
-                    break
-                text = line.decode("utf-8", errors="replace").rstrip("\r\n")
-                if text.strip() == _ET_SENTINEL:
-                    break
-                output_lines.append(text)
+                # Read until sentinel line
+                output_lines: list[str] = []
+                while True:
+                    line = self._process.stdout.readline()
+                    if not line:
+                        break
+                    text = line.decode("utf-8", errors="replace").rstrip("\r\n")
+                    if text.strip() == _ET_SENTINEL:
+                        break
+                    output_lines.append(text)
 
-            return "\n".join(output_lines)
+                return "\n".join(output_lines)
+            except OSError as e:
+                self._process = None
+                raise RuntimeError(
+                    f"ExifTool communication failed: {e}. "
+                    f"The process may have crashed."
+                )
 
     # -- high-level methods --------------------------------------------------
 
